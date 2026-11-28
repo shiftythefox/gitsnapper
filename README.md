@@ -1,4 +1,4 @@
-# GitSnapshot
+# GitSnapshot v1.1.0
 
 **A lightweight, dependency-free GitHub repository snapshot archiver for Windows.**
 
@@ -7,6 +7,11 @@ GitSnapshot automatically clones repositories from a configurable list and store
 Useful for local backups, reproducible development environments, source-code research, and keeping track of changes across multiple repositories.
 
 ## Features
+
+- Archives all publicly listed GitHub releases (including prereleases), their descriptions, metadata and uploaded attachments.
+- SHA-256 manifests, download size validation, and verification against GitHub SHA-256 digests when available.
+- Incremental release backups even when the default branch has not changed.
+- Compatible with existing v1.0 snapshot folders.
 
 - Batch archiving from a plain-text repository list.
 - Standard Git clones, including commit history, remote-tracking branches and tags available through the normal clone operation.
@@ -87,6 +92,10 @@ python archive.py --root "E:\GitArchives" --force
 | `--list PATH` | Repository list. Defaults to `repos.txt` beside the script. |
 | `--prompt-root` | Read the destination interactively. |
 | `--force` | Bypass duplicate detection and create a new snapshot. |
+| `--no-releases` | Clone repositories only (v1.0 behavior). |
+| `--releases-only` | Download release metadata and assets only. |
+| `--verify-assets` | Re-hash previously archived assets before skipping them. |
+| `--version` | Print the program version. |
 | `--help` | Display command-line help. |
 
 ## Archive structure
@@ -137,8 +146,8 @@ Exit code `0` indicates no per-repository failures, `1` indicates one or more fa
 | Default-branch checkout and normal Git history | Yes |
 | Remote-tracking branches and Git tags from a standard clone | Yes |
 | Snapshot metadata and CSV reports | Yes |
-| GitHub Releases attachments (EXE, DLL, ZIP, etc.) | No |
-| GitHub release descriptions and release metadata | No |
+| GitHub Releases attachments (EXE, DLL, ZIP, etc.) | Yes |
+| GitHub release descriptions and release metadata | Yes |
 | Git LFS objects (beyond tracked pointer files) | No |
 | Submodule contents (beyond tracked references) | No |
 | Issues, pull requests, wikis and Actions artifacts | No |
@@ -154,13 +163,32 @@ GitSnapshot uses a standard Git clone, not a complete GitHub-service backup or a
 - **Long Windows paths:** choose a short archive root, such as `E:\Git`, if checkout paths become too long.
 - **Unchanged snapshot:** use `--force` if you explicitly need another copy of the same commit.
 
+## Release backups (new in v1.1)
+
+Run the new version against your existing archive directory. Existing source snapshots are not modified; release checks run independently of source snapshot status.
+
+```text
+Releases/
+  owner__repository/
+    v1.2.0__2026-11-28T12_00_00Z__r123/
+      metadata/<metadata-hash>.json
+      metadata/<metadata-hash>.md
+      assets/a456__<fingerprint>/program.zip
+      assets/a456__<fingerprint>/ASSET.json
+      SHA256SUMS.txt
+```
+
+Release folders use the upstream tag, publication date and release ID. Asset folders contain a release asset ID and a fingerprint derived from its name, size, update time and upstream digest. The asset sidecar records the original name, local filename, download time and SHA-256. Existing valid files are skipped by default using their fingerprint, recorded hash and size; use `--verify-assets` to check their contents again. Changed assets are saved separately. Failed or incomplete transfers are not marked as saved. Release metadata changes are archived separately, ignoring volatile download counts for change detection. Public auto-generated Source code (zip/tar.gz) links are not downloaded separately: Git snapshots provide source and tags. Draft/private releases, LFS, submodules and workflow artifacts are not included.
+
+GitHub API limits anonymous requests to a limited hourly quota (normally 60). Large lists may require a token or multiple runs. Set `GITHUB_TOKEN` in your environment to use authenticated API requests; the token is not written to reports or passed to public asset downloads. Example in PowerShell: `$env:GITHUB_TOKEN = 'YOUR_TOKEN'`. No elevated privileges are needed. Public download URLs are obtained from GitHub, not supplied by the release description. SHA-256 confirms file integrity, not trust or malware safety.
+
+Additional CSV statuses: `RELEASE_SAVED`, `RELEASE_UNCHANGED`, `ASSET_SAVED`, `ASSET_UNCHANGED`, `RELEASE_FAILED`. An incomplete release run returns exit code 1, but other repositories continue. Re-run to retrieve missing assets.
+
 ## Roadmap
 
 Potential future improvements (not implemented in the current version):
 
-- Archive GitHub release metadata and downloadable release assets.
-- SHA-256 manifests for archived release files.
-- Incremental release-asset downloads and improved change detection across branches and tags.
+- Improved change detection across branches and tags.
 - Optional Git LFS and submodule support.
 
 ## Responsible use and licensing
